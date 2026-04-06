@@ -1,37 +1,32 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { StyleSheet, View, ScrollView, KeyboardAvoidingView, Keyboard, Platform } from 'react-native';
+import { StyleSheet, View, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import MessageBubble from './MessageBubble';
 import InputBar from './InputBar';
 import { handleInput } from '../Order';
 
-export default function ChatView(){
+export default function ChatView({ onOrderComplete }) {
   const [messages, setMessages] = useState([]);
   const [inputBarText, setInputBarText] = useState('');
   const scrollViewRef = useRef(null);
 
-  // Scroll to bottom helper
+  // Scroll helper
   const scrollToBottom = (animated = true) => {
-    // Small timeout ensures the layout has calculated before scrolling
     setTimeout(() => {
       scrollViewRef.current?.scrollToEnd({ animated });
     }, 100);
   };
 
+  // Initial bot message
   useEffect(() => {
-    // Setup keyboard listeners
-    const showSubscription = Keyboard.addListener('keyboardDidShow', () => scrollToBottom());
-    const hideSubscription = Keyboard.addListener('keyboardDidHide', () => scrollToBottom());
-
-    // Initial scroll
-    scrollToBottom(false);
-
-    return () => {
-      showSubscription.remove();
-      hideSubscription.remove();
-    };
+    const welcomeMessages = handleInput('');
+    const formatted = welcomeMessages.map(msg => ({
+      direction: 'left',
+      text: msg
+    }));
+    setMessages(formatted);
   }, []);
 
-  // Scroll whenever messages update
+  // Scroll when messages update
   useEffect(() => {
     scrollToBottom();
   }, [messages]);
@@ -39,61 +34,74 @@ export default function ChatView(){
   const sendMessage = () => {
     if (inputBarText.trim().length === 0) return;
 
-    // Correct way to update state: create a NEW array
-    let newMessages = [{ direction: 'right', text: inputBarText }];
-    const aResponse = handleInput(inputBarText);
-    for(const message of aResponse){
-      newMessages.push({direction: "left", text: message});
+    // User message
+    let newMessages = [
+      ...messages,
+      { direction: 'right', text: inputBarText }
+    ];
+
+    // Bot response
+    const response = handleInput(inputBarText);
+
+    response.forEach(msg => {
+      newMessages.push({ direction: 'left', text: msg });
+    });
+
+    setMessages(newMessages);
+
+    // ADD POINTS HERE
+    if (inputBarText.toLowerCase().startsWith('y')) {
+      onOrderComplete && onOrderComplete();
     }
-    setMessages([...messages, ...newMessages]);
+
     setInputBarText('');
   };
 
   return (
     <View style={styles.outer}>
-      <KeyboardAvoidingView 
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'} 
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={{ flex: 1 }}
       >
-        <ScrollView 
-          ref={scrollViewRef} 
-          style={styles.messages}
-          onContentSizeChange={() => scrollToBottom()} // Auto-scrolls when new content arrives
+        
+        {/* Messages */}
+        <ScrollView
+          ref={scrollViewRef}
+          style={{ flex: 1 }}
+          contentContainerStyle={{
+            padding: 10,
+            flexGrow: 1,
+            justifyContent: 'flex-end'
+          }}
+          onContentSizeChange={() => scrollToBottom()}
         >
           {messages.map((msg, index) => (
-            <MessageBubble 
-              key={index} 
-              direction={msg.direction} 
-              text={msg.text} 
+            <MessageBubble
+              key={index}
+              direction={msg.direction}
+              text={msg.text}
             />
           ))}
         </ScrollView>
 
-        <InputBar 
-          onSendPressed={sendMessage} 
-          onSizeChange={() => scrollToBottom(false)}
-          onChangeText={setInputBarText}
-          text={inputBarText}
-        />
+        {/* Input at bottom */}
+        <View style={{ padding: 10 }}>
+          <InputBar
+            onSendPressed={sendMessage}
+            onSizeChange={() => scrollToBottom(false)}
+            onChangeText={setInputBarText}
+            text={inputBarText}
+          />
+        </View>
+
       </KeyboardAvoidingView>
     </View>
   );
-};
+}
 
-//TODO: separate these out. This is what happens when you're in a hurry!
 const styles = StyleSheet.create({
-
-  //ChatView
-
   outer: {
     flex: 1,
-    flexDirection: 'column',
-    justifyContent: 'space-between',
-    backgroundColor: 'white'
+    backgroundColor: 'white',
   },
-
-  messages: {
-    flex: 1
-  },
-
-})
+});
